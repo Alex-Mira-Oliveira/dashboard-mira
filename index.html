@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart BI Dinâmico | Mira Business Consulting</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-areia: #EBE6DC; --azul-marinho: #1A2B4C; --laranja-destaque: #E67E22;
+            --verde: #27ae60; --vermelho: #c0392b; --roxo: #8e44ad; --azul-claro: #2980b9;
+            --sombra-clara: #ffffff; --sombra-escura: #c8c3b8;
+        }
+
+        body { background-color: var(--bg-areia); color: var(--azul-marinho); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; }
+        
+        .relevo-3d {
+            background: var(--bg-areia); border-radius: 20px;
+            box-shadow: 8px 8px 16px var(--sombra-escura), -8px -8px 16px var(--sombra-clara);
+            padding: 25px; margin-bottom: 25px; border: 1px solid rgba(255,255,255,0.4);
+        }
+
+        header { text-align: center; margin-bottom: 30px; }
+        header h1 { margin-bottom: 5px; font-size: 2.5em; color: var(--azul-marinho); }
+        .tema-dinamico { color: var(--laranja-destaque); font-weight: 700; text-transform: uppercase; letter-spacing: 2px; }
+
+        .upload-container { display: flex; flex-direction: column; align-items: center; border: 2px dashed var(--azul-marinho); }
+        input[type="file"] { display: none; }
+        
+        .btn-acao {
+            background-color: var(--bg-areia); color: var(--azul-marinho); padding: 12px 25px; border-radius: 30px; 
+            font-weight: bold; cursor: pointer; box-shadow: 5px 5px 10px var(--sombra-escura), -5px -5px 10px var(--sombra-clara);
+            display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; border: none; transition: 0.3s; font-size: 0.95em;
+        }
+        .btn-acao:hover { color: var(--laranja-destaque); box-shadow: inset 5px 5px 10px var(--sombra-escura), inset -5px -5px 10px var(--sombra-clara); }
+        .btn-exportar { background-color: var(--azul-marinho); color: white; }
+        .btn-exportar:hover { background-color: var(--roxo); color: white;}
+
+        .filtros-container { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;}
+        .select-neumorfo {
+            background-color: var(--bg-areia); color: var(--azul-marinho); border: none; padding: 12px 20px;
+            border-radius: 15px; font-weight: bold; box-shadow: inset 4px 4px 8px var(--sombra-escura), inset -4px -4px 8px var(--sombra-clara); outline: none;
+        }
+
+        .caixa-insight {
+            background: linear-gradient(135deg, var(--azul-marinho), var(--azul-claro));
+            color: white; border-radius: 15px; padding: 20px; margin-bottom: 30px;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.2); border-left: 5px solid var(--laranja-destaque);
+        }
+        .caixa-insight h4 { margin: 0 0 10px 0; color: var(--laranja-destaque); text-transform: uppercase; letter-spacing: 1px; }
+        .caixa-insight p { margin: 0; font-size: 1.05em; line-height: 1.5; font-weight: 500; }
+
+        /* KPIs Gerados Dinamicamente */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+        .kpi-card { 
+            position: relative; display: flex; flex-direction: column; justify-content: center; 
+            border-left: 5px solid var(--azul-marinho); cursor: pointer; transition: 0.3s;
+        }
+        .kpi-card:hover { transform: translateY(-5px); border-left-width: 10px; border-left-color: var(--laranja-destaque); }
+        .kpi-card.ativo { border-left-width: 10px; border-left-color: var(--laranja-destaque); background-color: rgba(230, 126, 34, 0.05); }
+        
+        .kpi-card i.icone-bg { position: absolute; right: 15px; top: 15px; font-size: 2.5em; opacity: 0.08; }
+        .kpi-titulo { font-size: 0.9em; font-weight: 700; opacity: 0.8; text-transform: uppercase; margin-bottom: 5px; min-height: 35px;}
+        .kpi-valor { font-size: 2em; font-weight: 900; margin: 5px 0; color: var(--azul-marinho); }
+        .dica-clique { font-size: 0.75em; color: var(--laranja-destaque); font-weight: bold; margin-top: 5px; opacity: 0.8;}
+
+        /* Gráficos */
+        .graficos-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; }
+        .chart-container { position: relative; height: 350px; width: 100%; }
+        .grafico-titulo { text-align: center; margin-top: 0; font-size: 1.1em; color: var(--azul-marinho); border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 10px;}
+
+        footer { text-align: center; margin-top: 40px; padding: 20px; font-size: 0.9em; font-weight: bold; opacity: 0.7; border-top: 1px solid rgba(26, 43, 76, 0.1); }
+
+        @media (max-width: 1000px) { .graficos-grid { grid-template-columns: 1fr; } }
+        
+        /* Garantia visual para Impressão Nativa (Ctrl+P) */
+        @media print {
+            body { background-color: var(--bg-areia) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            #botoesControle { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="relevo-3d" id="cabecalhoApp">
+        <h1>Mira Business Consulting <span style="color: var(--laranja-destaque);">| BI</span></h1>
+        <p class="tema-dinamico" id="subtituloApp"><i class="fa-solid fa-microchip"></i> Inteligência Analítica 100% Dinâmica</p>
+    </header>
+
+    <div class="relevo-3d upload-container" id="areaUpload">
+        <h2>Motor de Análise Preditiva Adaptável</h2>
+        <p>A IA vai ler as colunas, entender do que se trata e montar todo o painel e os gráficos sob medida.</p>
+        <label for="fileUpload" class="btn-acao"><i class="fa-solid fa-file-excel"></i> Processar Base de Dados</label>
+        <input type="file" id="fileUpload" accept=".xlsx, .xls, .csv">
+        <p id="mensagemStatus" style="font-weight: bold; margin-top: 15px;"></p>
+    </div>
+
+    <div id="renderPDF">
+        <div id="dashboardApp" style="display: none;">
+            
+            <div class="relevo-3d filtros-container" id="barraDeComandos">
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <h3 style="margin: 0;"><i class="fa-solid fa-calendar-days"></i> Período Analisado:</h3>
+                    <select id="filtroData" class="select-neumorfo" onchange="aplicarFiltros()"></select>
+                </div>
+                
+                <div id="botoesControle" style="display: flex; gap: 10px;">
+                    <button class="btn-acao btn-exportar" onclick="exportarPDF()"><i class="fa-solid fa-file-pdf"></i> Exportar PDF (A4)</button>
+                    <button class="btn-acao" onclick="novaAnalise()"><i class="fa-solid fa-rotate-right"></i> Nova Análise</button>
+                </div>
+            </div>
+
+            <div class="caixa-insight">
+                <h4><i class="fa-solid fa-robot"></i> Análise Heurística da IA</h4>
+                <p id="textoInsight">Aguardando processamento de dados...</p>
+            </div>
+
+            <div class="kpi-grid" id="containerKPIs" style="margin-bottom: 30px;">
+                </div>
+
+            <div class="graficos-grid" id="containerGraficos">
+                <div class="relevo-3d"><h4 class="grafico-titulo" id="titG1">Visão Evolutiva Geral</h4><div class="chart-container"><canvas id="grafico1"></canvas></div></div>
+                <div class="relevo-3d"><h4 class="grafico-titulo" id="titG2">Comparativo de Dados</h4><div class="chart-container"><canvas id="grafico2"></canvas></div></div>
+                <div class="relevo-3d"><h4 class="grafico-titulo" id="titG3">Proporção de Resultados</h4><div class="chart-container"><canvas id="grafico3"></canvas></div></div>
+                <div class="relevo-3d"><h4 class="grafico-titulo" id="titG4">Análise Percentual</h4><div class="chart-container"><canvas id="grafico4"></canvas></div></div>
+            </div>
+        </div>
+
+        <footer id="rodapeApp">
+            &copy; 2026 Inteligência Analítica e Direitos Reservados | <strong>Mira Business Consulting</strong>.
+        </footer>
+    </div>
+
+    <script>
+        Chart.register(ChartDataLabels);
+
+        let dadosBrutos = [];
+        let colunasNumericas = [];
+        let colunaDataDetectada = null;
+        let graficoContext = [null, null, null, null];
+        let focoAtivo = 'Todos';
+
+        const fmtMoeda = (v) => new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'}).format(v);
+        const fmtNum = (v) => Number(v) % 1 !== 0 ? Number(v).toFixed(2) : Number(v);
+        const limpaNum = (v) => typeof v === 'string' ? parseFloat(v.replace(/[R$\s]/g, '').replace(/\./g, '').replace(',', '.')) : Number(v || 0);
+
+        const isDinheiro = (nomeColuna) => {
+            const palavrasChave = ['valor', 'r$', 'faturamento', 'receita', 'custo', 'gasto', 'preço', 'lucro', 'ticket'];
+            return palavrasChave.some(p => nomeColuna.toLowerCase().includes(p));
+        };
+
+        function novaAnalise() { location.reload(); }
+
+        // MÁGICA DO PDF CORRIGIDA (Layout Perfeito em A4)
+        function exportarPDF() {
+            document.getElementById('botoesControle').style.display = 'none'; // Esconde botões
+            const elementoParaPdf = document.getElementById('renderPDF');
+            
+            const opt = {
+                margin:       [10, 10, 10, 10], // Margem segura
+                filename:     'Relatorio_Dinamico_Mira_BI.pdf',
+                image:        { type: 'jpeg', quality: 1 },
+                html2canvas:  { 
+                    scale: 2, 
+                    useCORS: true, 
+                    windowWidth: 1400, // ESSA É A TRAVA: Força o gerador a ver uma tela de PC, não quebrando o Grid
+                    scrollY: 0
+                },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' } // Paisagem para caber os 2 gráficos lado a lado
+            };
+
+            html2pdf().set(opt).from(elementoParaPdf).save().then(() => {
+                document.getElementById('botoesControle').style.display = 'flex'; // Volta botões
+            });
+        }
+
+        document.getElementById('fileUpload').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            document.getElementById('mensagemStatus').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> A IA está mapeando todas as colunas...';
+            
+            reader.onload = function(e) {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), {type: 'array', cellDates: true});
+                    const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {raw: false});
+                    if(json.length === 0) throw new Error("Planilha vazia");
+
+                    const headers = Object.keys(json[0]);
+                    
+                    colunasNumericas = [];
+                    colunaDataDetectada = null;
+
+                    headers.forEach(h => {
+                        let valExemplo = json[0][h];
+                        let isData = ['data', 'mês', 'ano', 'período'].some(p => h.toLowerCase().includes(p));
+                        
+                        if(isData && !colunaDataDetectada) {
+                            colunaDataDetectada = h;
+                        } else if(typeof valExemplo === 'number' || (typeof valExemplo === 'string' && !isNaN(limpaNum(valExemplo)))) {
+                            if(h.toLowerCase() !== 'id' && h.toLowerCase() !== 'cep') {
+                                colunasNumericas.push(h);
+                            }
+                        }
+                    });
+
+                    dadosBrutos = json.map(linha => {
+                        let obj = {};
+                        obj['_Data'] = colunaDataDetectada ? (String(linha[colunaDataDetectada]).split(' ')[0]) : 'Geral';
+                        colunasNumericas.forEach(col => {
+                            obj[col] = limpaNum(linha[col]);
+                        });
+                        return obj;
+                    });
+
+                    const select = document.getElementById('filtroData');
+                    select.innerHTML = '<option value="Todos">Visão Consolidada Total</option>';
+                    [...new Set(dadosBrutos.map(l => l['_Data']))].forEach(d => select.innerHTML += `<option value="${d}">${d}</option>`);
+
+                    document.getElementById('areaUpload').style.display = 'none';
+                    document.getElementById('dashboardApp').style.display = 'block';
+                    document.getElementById('renderPDF').prepend(document.getElementById('cabecalhoApp'));
+
+                    aplicarFiltros();
+                } catch(err) {
+                    document.getElementById('mensagemStatus').innerHTML = `Erro: ${err.message}`;
+                }
+            };
+            reader.readAsArrayBuffer(e.target.files[0]);
+        });
+
+        function aplicarFiltros() {
+            const dataEscolhida = document.getElementById('filtroData').value;
+            const dadosFiltrados = dataEscolhida === "Todos" ? dadosBrutos : dadosBrutos.filter(l => l['_Data'] === dataEscolhida);
+            
+            construirPainel(dadosFiltrados, dataEscolhida);
+        }
+
+        function construirPainel(dados, periodo) {
+            const containerKPIs = document.getElementById('containerKPIs');
+            
+            if(focoAtivo === 'Todos') {
+                containerKPIs.innerHTML = ''; 
+                
+                colunasNumericas.forEach(coluna => {
+                    let total = dados.reduce((acc, linha) => acc + linha[coluna], 0);
+                    let formatado = isDinheiro(coluna) ? fmtMoeda(total) : fmtNum(total);
+                    
+                    let div = document.createElement('div');
+                    div.className = 'relevo-3d kpi-card';
+                    div.innerHTML = `
+                        <i class="fa-solid fa-chart-simple icone-bg"></i>
+                        <div class="kpi-titulo">${coluna}</div>
+                        <div class="kpi-valor">${formatado}</div>
+                        <div class="dica-clique"><i class="fa-solid fa-hand-pointer"></i> Clicar para focar</div>
+                    `;
+                    div.onclick = () => {
+                        focoAtivo = focoAtivo === coluna ? 'Todos' : coluna;
+                        aplicarFiltros(); 
+                    };
+                    containerKPIs.appendChild(div);
+                });
+
+                if(colunasNumericas.length >= 2) {
+                    let col1 = colunasNumericas[0];
+                    let col2 = colunasNumericas[1];
+                    let tot1 = dados.reduce((a, l) => a + l[col1], 0);
+                    let tot2 = dados.reduce((a, l) => a + l[col2], 0);
+                    let texto = `A IA analisou ${dados.length} registros para o período selecionado. O total de <strong>${col1}</strong> foi de ${isDinheiro(col1) ? fmtMoeda(tot1) : fmtNum(tot1)}, enquanto a métrica <strong>${col2}</strong> acumulou ${isDinheiro(col2) ? fmtMoeda(tot2) : fmtNum(tot2)}. `;
+                    texto += `Você pode clicar em qualquer um dos cartões abaixo para aprofundar a análise visual em uma métrica específica.`;
+                    document.getElementById('textoInsight').innerHTML = texto;
+                }
+            } else {
+                Array.from(containerKPIs.children).forEach(card => {
+                    let tituloCard = card.querySelector('.kpi-titulo').innerText;
+                    if(tituloCard === focoAtivo) {
+                        card.classList.add('ativo');
+                    } else {
+                        card.classList.remove('ativo');
+                    }
+                });
+                
+                document.getElementById('textoInsight').innerHTML = `Modo de Foco Ativado: Analisando detalhadamente a métrica <strong>${focoAtivo}</strong>. Clique no mesmo cartão para voltar à Visão Geral.`;
+            }
+
+            desenharGraficosDinamicos(dados, periodo);
+        }
+
+        function instanciarGrafico(index, tipo, titulo, labels, datasets, optionsEx = {}) {
+            if(graficoContext[index]) graficoContext[index].destroy();
+            document.getElementById(`titG${index+1}`).innerText = titulo;
+            const ctx = document.getElementById(`grafico${index+1}`).getContext('2d');
+            let opts = { responsive: true, maintainAspectRatio: false, ...optionsEx };
+            graficoContext[index] = new Chart(ctx, { type: tipo, data: { labels: labels, datasets: datasets }, options: opts });
+        }
+
+        function desenharGraficosDinamicos(dados, periodo) {
+            Chart.defaults.color = '#1A2B4C';
+            const labels = periodo === "Todos" ? dados.map(l => l['_Data']) : [periodo];
+
+            if(focoAtivo === 'Todos') {
+                let datasetsG1 = [];
+                let topColunas = colunasNumericas.slice(0, 3); 
+                
+                topColunas.forEach((col, i) => {
+                    let cores = ['#1A2B4C', '#E67E22', '#27ae60'];
+                    datasetsG1.push({ label: col, data: dados.map(l => l[col]), backgroundColor: cores[i], borderColor: cores[i] });
+                });
+
+                instanciarGrafico(0, 'bar', 'Comparativo Geral', labels, datasetsG1, { plugins: { datalabels: { display: false } } });
+                instanciarGrafico(1, 'line', 'Evolução Temporal', labels, datasetsG1.map(d => ({...d, fill: false, tension: 0.3})), { plugins: { datalabels: { display: false } } });
+
+                if(colunasNumericas.length >= 2) {
+                    let col1 = colunasNumericas[0]; let col2 = colunasNumericas[1];
+                    let tot1 = dados.reduce((a,l)=>a+l[col1],0); let tot2 = dados.reduce((a,l)=>a+l[col2],0);
+                    instanciarGrafico(2, 'doughnut', `Proporção: ${col1} vs ${col2}`, [col1, col2], [{data: [tot1, tot2], backgroundColor: ['#2980b9', '#c0392b']}], { plugins: { datalabels: { color: '#fff' } } });
+                    instanciarGrafico(3, 'radar', 'Comparativo Direto', [col1, col2], [{data: [tot1, tot2], backgroundColor: 'rgba(39,174,96,0.6)'}]);
+                }
+
+            } else {
+                let datasetFoco = { label: focoAtivo, data: dados.map(l => l[focoAtivo]), backgroundColor: '#E67E22', borderColor: '#E67E22', fill: true };
+
+                instanciarGrafico(0, 'line', `Evolução de ${focoAtivo}`, labels, [datasetFoco], { plugins: { datalabels: { display: false } } });
+                instanciarGrafico(1, 'bar', `Distribuição de ${focoAtivo}`, labels, [datasetFoco], { plugins: { datalabels: { color: '#fff', formatter: Math.round } } });
+                
+                let totalColunaFoco = dados.reduce((a,l)=>a+l[focoAtivo],0);
+                let outraColuna = colunasNumericas.find(c => c !== focoAtivo) || "Base";
+                let totalOutra = dados.reduce((a,l)=>a+(l[outraColuna]||0),0);
+                
+                instanciarGrafico(2, 'pie', `${focoAtivo} x ${outraColuna}`, [focoAtivo, outraColuna], [{data: [totalColunaFoco, totalOutra], backgroundColor: ['#E67E22', '#1A2B4C']}], { plugins: { datalabels: { color: '#fff' } } });
+                
+                instanciarGrafico(3, 'line', `Taxa de Crescimento: ${focoAtivo}`, labels, [{...datasetFoco, stepped: true, backgroundColor: 'rgba(230,126,34,0.1)'}], { plugins: { datalabels: { display: false } } });
+            }
+        }
+    </script>
+</body>
+</html>
